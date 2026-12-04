@@ -1,0 +1,25 @@
+name: Build MASSIMO (macOS)
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+      - name: Build
+        run: cmake --build build --config Release --parallel 4
+      - name: Package
+        run: |
+          mkdir -p out
+          cp -R build/MASSIMO_artefacts/Release/AU/MASSIMO.component out/
+          cp -R build/MASSIMO_artefacts/Release/VST3/MASSIMO.vst3 out/
+          cp -R build/MASSIMO_artefacts/Release/Standalone/MASSIMO.app out/
+          codesign --force --deep -s - out/MASSIMO.component out/MASSIMO.vst3 out/MASSIMO.app
+          cd out && zip -qry ../MASSIMO-macOS.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MASSIMO-macOS
+          path: MASSIMO-macOS.zip
