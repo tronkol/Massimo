@@ -74,7 +74,7 @@ int main (int argc, char** argv)
         { // null test: everything off
             MassimoProcessor p; p.prepareToPlay (fs, 512);
             for (auto id : { "on_phase", "on_agc", "on_stereo", "on_eq", "on_bass", "on_density", "on_mbc", "on_mbl", "on_hf", "on_lim" }) setP (p, id, 0);
-            setP (p, "drive", 0); p.prepareToPlay (fs, 512);
+            setP (p, "drive", 12); setP (p, "op_on", 1); p.prepareToPlay (fs, 512);
             auto o = run (p, music); int lat = p.getLatencySamples(); float mx = 0;
             for (int c = 0; c < 2; ++c) for (int i = lat; i < o.getNumSamples(); ++i) mx = std::max (mx, std::abs (o.getSample (c, i) - music.getSample (c, i - lat)));
             std::printf ("NULL all-off: latency %d samples (%.2f ms), max diff %.3g\n", lat, lat * 1000.0 / fs, mx);

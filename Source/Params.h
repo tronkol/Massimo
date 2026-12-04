@@ -34,7 +34,7 @@ namespace prm
 
             // ---------------- CHAIN
             F ("in_gain",  "INPUT",  -24, 24, 0, 0, Unit::dB, "Input gain before the whole chain");
-            F ("drive",    "DRIVE",  0, 24, 4, 0, Unit::dB, "How hard the signal hits density, multiband and limiter");
+            F ("drive",    "DRIVE",  0, 24, 0, 0, Unit::dB, "How hard the signal is pushed into multiband and limiter. Works only with the LIMITER on");
             F ("out_gain", "OUTPUT", -24, 12, 0, 0, Unit::dB, "Final output gain (after the limiter)");
             B ("delta", "DELTA", false, "Listen to what MASSIMO removes/adds (output minus input)");
             B ("match", "MATCH", false, "Equal-loudness monitor: output is turned down to the input loudness so you judge quality, not volume");

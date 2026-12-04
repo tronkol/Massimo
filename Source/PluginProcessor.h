@@ -63,7 +63,7 @@ public:
 
     // ---- meters
     mx::AtomicMax inPeak, outPeak, outTP;
-    mx::AtomicVal lufsM, lufsS, lufsI, autoDrive, avgGR, matchGain, inLufsM, tpMax;
+    mx::AtomicVal effDrive, lufsM, lufsS, lufsI, autoDrive, avgGR, matchGain, inLufsM, tpMax;
     std::atomic<bool> resetLoudness { false };
     ScopeFifo fifoIn, fifoOut, fifoPhIn, fifoPhOut;
 

@@ -40,7 +40,7 @@ void MassimoProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     for (auto* s : { &sIn, &sDrive, &sOut }) s->reset (fs, 0.03);
     sMatch.reset (fs, 0.5);
     sIn.setCurrentAndTargetValue (mx::dbToGain (p ("in_gain")));
-    sDrive.setCurrentAndTargetValue (mx::dbToGain (p ("drive")));
+    sDrive.setCurrentAndTargetValue (on ("on_lim") ? mx::dbToGain (p ("drive")) : 1.0f);
     sOut.setCurrentAndTargetValue (mx::dbToGain (p ("out_gain")));
     sMatch.setCurrentAndTargetValue (1.0f);
     updateParams();
@@ -70,7 +70,7 @@ void MassimoProcessor::updateParams()
     mb.setGlobal (on ("on_mbc"), on ("on_mbl"), p ("mb_coup") * 0.01f, p ("mb_gate"), p ("mb_auto") * 0.01f);
     hf.setParams (p ("hf_freq"), p ("hf_thr"), p ("hf_ratio"), p ("hf_rel"), p ("hf_cut"));
     lim.setParams (p ("lim_ceil"), p ("lim_look"), p ("lim_rel"), p ("lim_auto") * 0.01f, p ("lim_link") * 0.01f, on ("lim_tp"));
-    opt.on = on ("op_on"); opt.target = p ("op_target"); opt.speed = p ("op_speed"); opt.maxDrive = p ("op_max"); opt.budget = p ("op_budget");
+    opt.on = on ("op_on") && on ("on_lim"); // no limiter = nothing to drive into opt.target = p ("op_target"); opt.speed = p ("op_speed"); opt.maxDrive = p ("op_max"); opt.budget = p ("op_budget");
 }
 
 void MassimoProcessor::processBlockBypassed (juce::AudioBuffer<float>& buf, juce::MidiBuffer&)
@@ -117,7 +117,11 @@ void MassimoProcessor::processBlock (juce::AudioBuffer<float>& host, juce::MidiB
         if (on ("on_bass"))   bass.process (l, r, n);
         if (on ("on_density")) density.process (l, r, n);
 
-        sDrive.setTargetValue (mx::dbToGain (p ("drive") + opt.autoDb));
+        // DRIVE (manual + auto) only exists to push into the limiter: with the limiter off it is unity,
+        // so switching everything off gives back exactly the input level
+        const float driveDb = on ("on_lim") ? p ("drive") + opt.autoDb : 0.0f;
+        effDrive.set (driveDb);
+        sDrive.setTargetValue (mx::dbToGain (driveDb));
         for (int i = 0; i < n; ++i) { float g = sDrive.getNextValue(); l[i] *= g; r[i] *= g; }
 
         if (on ("on_mbc") || on ("on_mbl")) mb.process (l, r, n);

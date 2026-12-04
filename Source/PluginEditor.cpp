@@ -258,7 +258,7 @@ void MassimoContent::paintFooter (juce::Graphics& g, juce::Rectangle<float> r)
     item ("SHORT-TERM", lu (proc.lufsS.get()) + " LUFS", k.curve, 112);
     item ("INTEGRATED", lu (proc.lufsI.get()) + " LUFS", k.strong, 112);
     item ("TRUE PEAK", juce::String (proc.tpMax.get(), 1) + " dBTP", proc.tpMax.get() > proc.pv ("lim_ceil") + 0.05f ? k.hot : k.strong, 104);
-    item ("DRIVE", pages::dbs (proc.pv ("drive") + proc.autoDrive.get()) + " dB", k.strong, 94);
+    item ("DRIVE", proc.pv ("on_lim") > 0.5f ? pages::dbs (proc.effDrive.get()) + " dB" : juce::String ("BYPASS"), proc.pv ("on_lim") > 0.5f ? k.strong : k.text.withAlpha (0.5f), 94);
     item ("AUTO", proc.pv ("op_on") > 0.5f ? pages::dbs (proc.autoDrive.get()) + " dB" : juce::String ("OFF"), proc.pv ("op_on") > 0.5f ? k.accent : k.text.withAlpha (0.5f), 94);
     item ("MATCH", proc.pv ("match") > 0.5f ? pages::dbs (proc.matchGain.get()) + " dB" : juce::String ("OFF"), proc.pv ("match") > 0.5f ? k.accent : k.text.withAlpha (0.5f), 94);
 }

@@ -8,7 +8,7 @@ namespace presets
     inline const std::vector<Preset>& list()
     {
         static std::vector<Preset> p = {
-            { "DEFAULT", {} },
+            { "DEFAULT", { { "drive", 4 } } },
             { "TRANSPARENT", { { "drive", 2 }, { "on_density", 0 }, { "mb_coup", 70 }, { "lim_rel", 120 }, { "lim_auto", 80 }, { "on_hf", 0 },
                                { "mb1_ratio", 2 }, { "mb2_ratio", 2 }, { "mb3_ratio", 2 }, { "mb4_ratio", 2 }, { "mb5_ratio", 2 } } },
             { "LOUD MASTER", { { "drive", 8 }, { "dn_max", 5 }, { "mb_coup", 50 }, { "lim_rel", 70 }, { "lim_auto", 70 }, { "bs_thr", -7 } } },

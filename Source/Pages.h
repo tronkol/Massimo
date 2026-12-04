@@ -192,7 +192,7 @@ namespace pages
                 case 3: { float m = 0; for (auto id : { "eq_lowg", "eq_midg", "eq_presg", "eq_airg" }) m = std::max (m, std::abs (val (id))); return m < 0.05f ? juce::String ("flat") : U ("±") + juce::String (m, 1) + " dB"; }
                 case 4: return dbs (-d.hSubGR.last()) + " dB";
                 case 5: return dbs (d.hDnUp.last()) + " dB";
-                case 6: return dbs (val ("drive") + d.hAuto.last()) + " dB";
+                case 6: return val ("on_lim") > 0.5f ? dbs (p.effDrive.get()) + " dB" : juce::String ("BYPASS");
                 case 7: { float m = 0; for (auto v : d.mbComp) m = std::max (m, v); return dbs (-m) + " dB"; }
                 case 8: { float m = 0; for (auto v : d.mbLim) m = std::max (m, v); return dbs (-m) + " dB"; }
                 case 9: return dbs (-d.hHfGR.last()) + " dB";
