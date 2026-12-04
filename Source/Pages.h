@@ -192,7 +192,7 @@ namespace pages
                 case 3: { float m = 0; for (auto id : { "eq_lowg", "eq_midg", "eq_presg", "eq_airg" }) m = std::max (m, std::abs (val (id))); return m < 0.05f ? juce::String ("flat") : U ("±") + juce::String (m, 1) + " dB"; }
                 case 4: return dbs (-d.hSubGR.last()) + " dB";
                 case 5: return dbs (d.hDnUp.last()) + " dB";
-                case 6: return val ("on_lim") > 0.5f ? dbs (p.effDrive.get()) + " dB" : juce::String ("BYPASS");
+                case 6: return val ("on_lim") > 0.5f ? dbs (d.rdDrive) + " dB" : juce::String ("BYPASS");
                 case 7: { float m = 0; for (auto v : d.mbComp) m = std::max (m, v); return dbs (-m) + " dB"; }
                 case 8: { float m = 0; for (auto v : d.mbLim) m = std::max (m, v); return dbs (-m) + " dB"; }
                 case 9: return dbs (-d.hHfGR.last()) + " dB";
@@ -242,9 +242,9 @@ namespace pages
             }
             g.setColour (k.curve); g.strokePath (histPath (d.hLufsS, h, -38, -2), stroke());
             ro.removeFromLeft (20); ro.removeFromTop (4);
-            readout (g, ro.removeFromTop (40), "OUT SHORT-TERM", p.lufsS.get() > -99 ? juce::String (p.lufsS.get(), 1) + " LUFS" : juce::String (U ("—")), k.strong);
-            readout (g, ro.removeFromTop (40), "OUT INTEGRATED", p.lufsI.get() > -99 ? juce::String (p.lufsI.get(), 1) + " LUFS" : juce::String (U ("—")), k.strong);
-            float gain = (p.lufsS.get() > -99 && d.hLufsInM.last() > -99) ? p.lufsS.get() - d.hLufsInM.last() : 0.0f;
+            readout (g, ro.removeFromTop (40), "OUT SHORT-TERM", d.rdLufsS > -99 ? juce::String (d.rdLufsS, 1) + " LUFS" : juce::String (U ("—")), k.strong);
+            readout (g, ro.removeFromTop (40), "OUT INTEGRATED", d.rdLufsI > -99 ? juce::String (d.rdLufsI, 1) + " LUFS" : juce::String (U ("—")), k.strong);
+            float gain = (d.rdLufsS > -99 && d.hLufsInM.last() > -99) ? d.rdLufsS - d.hLufsInM.last() : 0.0f;
             readout (g, ro.removeFromTop (40), "LOUDER BY", dbs (gain) + " LU", k.curve);
             readout (g, ro.removeFromTop (40), "TRUE PEAK MAX", juce::String (p.tpMax.get(), 1) + " dBTP", p.tpMax.get() > val ("lim_ceil") + 0.05f ? k.hot : k.strong);
         }
@@ -324,7 +324,7 @@ namespace pages
                 textAt (g, names[i], c, 10.5f, true, on ? k.onFill : k.text, juce::Justification::centred);
             }
             s.removeFromTop (14);
-            float red = std::max (0.0f, d.hPhRed.last());
+            float red = std::max (0.0f, d.rdPhRed);
             readout (g, s.removeFromTop (46), "PEAK REDUCTION", juce::String (red, 2) + " dB", k.curve);
             s.removeFromTop (6);
             textAt (g, U ("ASYMMETRY  (+ PEAK / − PEAK)"), s.removeFromTop (16), 9.5f, true, k.text.withAlpha (0.7f));
@@ -382,6 +382,28 @@ namespace pages
     //==================================================================== 3 STEREO
     struct StereoPage : Page
     {
+        juce::Image trail; R lastSq; float gonioScale = 1.0f;
+        void tick() override
+        {
+            // goniometer with phosphor persistence: old dots fade out, new ones are drawn on top
+            if (! lastSq.isEmpty())
+            {
+                int W = (int) (lastSq.getWidth() * 2), H = (int) (lastSq.getHeight() * 2);
+                if (! trail.isValid() || trail.getWidth() != W || trail.getHeight() != H) trail = juce::Image (juce::Image::ARGB, W, H, true);
+                trail.multiplyAllAlphas (1.0f - d.coef (0.09f));
+                const int N = 1024; float mxv = 1e-3f;
+                for (int i = d.rout.size() - N; i < d.rout.size(); ++i) mxv = std::max ({ mxv, std::abs (d.rout.L (i)), std::abs (d.rout.R (i)) });
+                d.ballistic (gonioScale, (float) W * 0.5f / (mxv * 1.414f), 0.6f, 0.15f);
+                juce::Graphics tg (trail);
+                tg.setColour (sk().curve.withAlpha (0.45f));
+                for (int i = d.rout.size() - N; i < d.rout.size(); ++i)
+                {
+                    float l = d.rout.L (i), rr = d.rout.R (i), m = (l + rr) * 0.7071f, sd = (l - rr) * 0.7071f;
+                    tg.fillRect (W * 0.5f - sd * gonioScale - 1.4f, H * 0.5f - m * gonioScale - 1.4f, 2.8f, 2.8f);
+                }
+            }
+            Page::tick();
+        }
         StereoPage (MassimoProcessor& pr, UiData& dd) : Page (pr, dd, "on_stereo")
         { for (auto id : { "st_width", "st_mono", "st_enh", "st_sidelim" }) addKnob (id); }
         void paintDisplay (juce::Graphics& g, R r) override
@@ -397,15 +419,8 @@ namespace pages
             textAt (g, "M", { sq.getCentreX() + 4, sq.getY(), 20, 12 }, 9.5f, true, k.text.withAlpha (0.6f));
             textAt (g, "L", { sq.getX(), sq.getY(), 20, 12 }, 9.5f, true, k.text.withAlpha (0.6f));
             textAt (g, "R", { sq.getRight() - 12, sq.getY(), 20, 12 }, 9.5f, true, k.text.withAlpha (0.6f));
-            const int N = 2048; float mxv = 1e-3f;
-            for (int i = d.rout.size() - N; i < d.rout.size(); ++i) mxv = std::max ({ mxv, std::abs (d.rout.L (i)), std::abs (d.rout.R (i)) });
-            float sc = sq.getWidth() * 0.5f / (mxv * 1.414f);
-            g.setColour (k.curve.withAlpha (0.55f));
-            for (int i = d.rout.size() - N; i < d.rout.size(); ++i)
-            {
-                float l = d.rout.L (i), rr = d.rout.R (i), m = (l + rr) * 0.7071f, s = (l - rr) * 0.7071f;
-                g.fillRect (sq.getCentreX() - s * sc, sq.getCentreY() - m * sc, 1.5f, 1.5f);
-            }
+            lastSq = sq;
+            if (trail.isValid()) g.drawImage (trail, sq, juce::RectanglePlacement::stretchToFit);
             auto right = in;
             textAt (g, "CORRELATION", right.removeFromTop (16), 9.5f, true, k.text.withAlpha (0.7f));
             auto ch = right.removeFromTop (130);
@@ -416,7 +431,7 @@ namespace pages
             textAt (g, U ("−1"), ch.reduced (6, 2).removeFromBottom (12), 9, true, k.text.withAlpha (0.6f));
             right.removeFromTop (14);
             auto row = right.removeFromTop (48); float w = row.getWidth() / 4.0f;
-            readout (g, row.removeFromLeft (w), "CORRELATION", juce::String (d.hCorr.last(), 2), d.hCorr.last() < 0 ? k.hot : k.strong);
+            readout (g, row.removeFromLeft (w), "CORRELATION", juce::String (d.rdCorr, 2), d.hCorr.last() < 0 ? k.hot : k.strong);
             readout (g, row.removeFromLeft (w), "S / M", juce::String (p.stereo.sideRatio.get(), 1) + " dB", k.strong);
             readout (g, row.removeFromLeft (w), "ENHANCE", dbs (d.hEnh.last()) + " dB", k.curve);
             readout (g, row.removeFromLeft (w), "SIDE LIMIT", dbs (-d.hSideGR.last()) + " dB", d.hSideGR.last() > 0.1f ? k.hot : k.strong);
@@ -731,8 +746,8 @@ namespace pages
             textAt (g, "CEILING", { in.getX() + 6, cy + 2, 80, 12 }, 9.5f, true, k.accent);
             fade (g, histPath (d.hLimGR, in, 30, 0, true, false), k.hot, 0.85f);
             ro.removeFromTop (16);
-            readout (g, ro.removeFromTop (46), "GAIN REDUCTION", dbs (-d.limGR) + " dB", k.hot);
-            readout (g, ro.removeFromTop (46), "AVERAGE GR", dbs (-p.avgGR.get()) + " dB", k.strong);
+            readout (g, ro.removeFromTop (46), "GAIN REDUCTION", dbs (-d.rdLimGR) + " dB", k.hot);
+            readout (g, ro.removeFromTop (46), "AVERAGE GR", dbs (-d.rdAvgGR) + " dB", k.strong);
             readout (g, ro.removeFromTop (46), "TRUE PEAK MAX", juce::String (p.tpMax.get(), 2) + " dBTP", p.tpMax.get() > val ("lim_ceil") + 0.05f ? k.hot : k.strong);
             readout (g, ro.removeFromTop (46), "LATENCY", juce::String ((double) p.getLatencySamples() * 1000.0 / p.getFs(), 1) + " ms", k.strong);
         }
@@ -757,15 +772,15 @@ namespace pages
             auto lufs = [] (float v) { return v > -99 ? juce::String (v, 1) : juce::String (U ("—")); };
             auto grid = left.removeFromTop (150);
             auto cell = [&] (int i) { float w = grid.getWidth() / 2.0f, h = grid.getHeight() / 3.0f; return R (grid.getX() + (i % 2) * w, grid.getY() + (i / 2) * h, w, h); };
-            readout (g, cell (0), "MOMENTARY", lufs (p.lufsM.get()) + " LUFS", k.strong);
-            readout (g, cell (1), "SHORT-TERM", lufs (p.lufsS.get()) + " LUFS", k.curve);
-            readout (g, cell (2), "INTEGRATED", lufs (p.lufsI.get()) + " LUFS", k.strong);
+            readout (g, cell (0), "MOMENTARY", lufs (d.rdLufsM) + " LUFS", k.strong);
+            readout (g, cell (1), "SHORT-TERM", lufs (d.rdLufsS) + " LUFS", k.curve);
+            readout (g, cell (2), "INTEGRATED", lufs (d.rdLufsI) + " LUFS", k.strong);
             readout (g, cell (3), "TRUE PEAK MAX", juce::String (p.tpMax.get(), 1) + " dBTP", k.strong);
-            readout (g, cell (4), "PLR", p.lufsI.get() > -99 ? juce::String (p.tpMax.get() - p.lufsI.get(), 1) + " LU" : juce::String (U ("—")), k.strong);
-            readout (g, cell (5), "AUTO DRIVE", dbs (p.autoDrive.get()) + " dB", val ("op_on") > 0.5f ? k.accent : k.text.withAlpha (0.5f));
+            readout (g, cell (4), "PLR", d.rdLufsI > -99 ? juce::String (p.tpMax.get() - d.rdLufsI, 1) + " LU" : juce::String (U ("—")), k.strong);
+            readout (g, cell (5), "AUTO DRIVE", dbs (d.rdAuto) + " dB", val ("op_on") > 0.5f ? k.accent : k.text.withAlpha (0.5f));
             left.removeFromTop (10);
             textAt (g, "DAMAGE BUDGET  (AVERAGE LIMITER GR)", left.removeFromTop (14), 9.5f, true, k.text.withAlpha (0.7f));
-            float bud = val ("op_budget"), used = p.avgGR.get();
+            float bud = val ("op_budget"), used = d.rdAvgGR;
             hbar (g, left.removeFromTop (12), used / std::max (0.5f, bud), used > bud ? k.hot : k.curve);
             textAt (g, juce::String (used, 1) + " / " + juce::String (bud, 1) + " dB", left.removeFromTop (18), 10.5f, true, k.strong);
             left.removeFromTop (6);

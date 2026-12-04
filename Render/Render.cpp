@@ -112,6 +112,27 @@ int main (int argc, char** argv)
         auto names = juce::Font::findAllTypefaceNames(); for (auto& nm : names) std::printf ("font: %s\n", nm.toRawUTF8());
         return 0;
     }
+    if (mode == "anim") // frames of a page while audio plays (fluidity check)
+    {
+        int page = argc > 2 ? juce::String (argv[2]).getIntValue() : 1, skin = argc > 3 ? juce::String (argv[3]).getIntValue() : 0;
+        MassimoProcessor p; p.prepareToPlay (fs, 512); presets::apply (p.apvts, 2); setP (p, "st_enh", 30); p.prepareToPlay (fs, 512);
+        MassimoEditor ed (p); auto& c = ed.getContent(); c.setFixedFrameTime (1.0f / 60.0f); c.setSkin (skin); c.goTo (page, false);
+        juce::AudioBuffer<float> warm (2, (int) (fs * 8)); for (int ch = 0; ch < 2; ++ch) warm.copyFrom (ch, 0, music, ch, (int) (fs * 4), warm.getNumSamples());
+        run (p, warm, &c);
+        juce::MidiBuffer m; int pos = (int) (fs * 12);
+        for (int f = 0; f < 90; ++f)
+        {
+            juce::AudioBuffer<float> blk (2, 800); for (int ch = 0; ch < 2; ++ch) blk.copyFrom (ch, 0, music, ch, pos, 800); pos += 800;
+            p.processBlock (blk, m); c.tick();
+            if (f % 2 == 0)
+            {
+                auto img = c.createComponentSnapshot (c.getLocalBounds(), true, 0.6f);
+                auto fl = juce::File::getCurrentWorkingDirectory().getChildFile ("anim_" + juce::String (f / 2).paddedLeft ('0', 3) + ".png");
+                fl.deleteFile(); juce::FileOutputStream os (fl); juce::PNGImageFormat png; png.writeImageToStream (img, os);
+            }
+        }
+        return 0;
+    }
     if (mode == "stages")
     {
         const char* mods[] = { "none", "on_phase", "on_stereo", "on_eq", "on_bass", "on_density", "on_mbc", "on_mbl", "on_hf" };
@@ -136,7 +157,7 @@ int main (int argc, char** argv)
         setP (p, "bs_harm", 30); setP (p, "on_agc", 1); setP (p, "st_enh", 30); setP (p, "eq_lowg", 1.5f); setP (p, "eq_presg", 1.0f); setP (p, "eq_airg", 2.0f); setP (p, "eq_midg", -1.5f);
         setP (p, "op_on", 1); setP (p, "op_target", -9);
         p.prepareToPlay (fs, 512);
-        MassimoEditor ed (p); auto& c = ed.getContent();
+        MassimoEditor ed (p); auto& c = ed.getContent(); c.setFixedFrameTime (1.0f / 60.0f);
         run (p, music, &c);
         for (auto& s : skinsToShoot)
         {

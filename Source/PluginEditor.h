@@ -15,6 +15,7 @@ public:
     void goTo (int page, bool animate = true);
     void setSkin (int s);
     int numPages() const { return pageList.size(); }
+    void setFixedFrameTime (float s) { data.fixedDt = s; }
     std::function<void (int)> onSkinChanged;
 
     void mouseDown (const juce::MouseEvent&) override;
@@ -40,7 +41,7 @@ private:
     juce::Rectangle<float> onAirRect() const { return { 440, 9, 310, 42 }; }
 };
 
-class MassimoEditor : public juce::AudioProcessorEditor, private juce::Timer
+class MassimoEditor : public juce::AudioProcessorEditor
 {
 public:
     explicit MassimoEditor (MassimoProcessor&);
@@ -50,8 +51,9 @@ public:
     MassimoContent& getContent() { return content; }
     void tickForRender() { content.tick(); }
 private:
-    void timerCallback() override { content.tick(); }
     MassimoProcessor& proc;
     MassimoContent content;
+    // repaint in sync with the display refresh (60/120 Hz on ProMotion): fluid analysers
+    juce::VBlankAttachment vblank { this, [this] { content.tick(); } };
     juce::TooltipWindow tips { this, 700 };
 };

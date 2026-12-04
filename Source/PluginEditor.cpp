@@ -213,7 +213,7 @@ void MassimoContent::paintOnAir (juce::Graphics& g, juce::Rectangle<float> r)
     auto& k = sk();
     lcd (g, r, down (k.band, 0.10f));
     auto in = r.reduced (12, 6);
-    float st = proc.lufsS.get();
+    float st = data.rdLufsS;
     bool live = st > -70;
     led (g, juce::Rectangle<float> (9, 9).withCentre ({ in.getX() + 5, in.getCentreY() }), k.hot, live, k.text.withAlpha (0.2f));
     in.removeFromLeft (18);
@@ -254,12 +254,12 @@ void MassimoContent::paintFooter (juce::Graphics& g, juce::Rectangle<float> r)
         g.setColour (c); g.setFont (font (12.5f, true)); g.drawText (v, in.withTrimmedBottom (2), juce::Justification::topLeft);
     };
     auto lu = [] (float v) { return v > -99 ? juce::String (v, 1) : juce::String (juce::String::fromUTF8 ("—")); };
-    item ("MOMENTARY", lu (proc.lufsM.get()) + " LUFS", k.strong, 112);
-    item ("SHORT-TERM", lu (proc.lufsS.get()) + " LUFS", k.curve, 112);
-    item ("INTEGRATED", lu (proc.lufsI.get()) + " LUFS", k.strong, 112);
+    item ("MOMENTARY", lu (data.rdLufsM) + " LUFS", k.strong, 112);
+    item ("SHORT-TERM", lu (data.rdLufsS) + " LUFS", k.curve, 112);
+    item ("INTEGRATED", lu (data.rdLufsI) + " LUFS", k.strong, 112);
     item ("TRUE PEAK", juce::String (proc.tpMax.get(), 1) + " dBTP", proc.tpMax.get() > proc.pv ("lim_ceil") + 0.05f ? k.hot : k.strong, 104);
-    item ("DRIVE", proc.pv ("on_lim") > 0.5f ? pages::dbs (proc.effDrive.get()) + " dB" : juce::String ("BYPASS"), proc.pv ("on_lim") > 0.5f ? k.strong : k.text.withAlpha (0.5f), 94);
-    item ("AUTO", proc.pv ("op_on") > 0.5f ? pages::dbs (proc.autoDrive.get()) + " dB" : juce::String ("OFF"), proc.pv ("op_on") > 0.5f ? k.accent : k.text.withAlpha (0.5f), 94);
+    item ("DRIVE", proc.pv ("on_lim") > 0.5f ? pages::dbs (data.rdDrive) + " dB" : juce::String ("BYPASS"), proc.pv ("on_lim") > 0.5f ? k.strong : k.text.withAlpha (0.5f), 94);
+    item ("AUTO", proc.pv ("op_on") > 0.5f ? pages::dbs (data.rdAuto) + " dB" : juce::String ("OFF"), proc.pv ("op_on") > 0.5f ? k.accent : k.text.withAlpha (0.5f), 94);
     item ("MATCH", proc.pv ("match") > 0.5f ? pages::dbs (proc.matchGain.get()) + " dB" : juce::String ("OFF"), proc.pv ("match") > 0.5f ? k.accent : k.text.withAlpha (0.5f), 94);
 }
 
@@ -286,10 +286,9 @@ MassimoEditor::MassimoEditor (MassimoProcessor& p) : AudioProcessorEditor (p), p
     getConstrainer()->setFixedAspectRatio (ratio);
     double sc = settings().getDoubleValue ("scale", 1.0);
     setSize ((int) (MassimoContent::W * sc), (int) (MassimoContent::H * sc));
-    startTimerHz (60);
 }
 
-MassimoEditor::~MassimoEditor() { stopTimer(); }
+MassimoEditor::~MassimoEditor() = default;
 
 void MassimoEditor::resized()
 {
